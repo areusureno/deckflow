@@ -3,6 +3,7 @@ import { t, getLang, setLang } from './i18n.js';
 import { icon } from './icons.js';
 import { initTelegram, setTelegramBack, haptic } from './telegram.js';
 import { getSettings, saveSettings } from './storage.js';
+import { testAIConnection } from './ai.js';
 import { esc } from './renderer.js';
 import { openModal, closeModal, showToast } from './ui.js';
 import { renderHome } from './views/home.js';
@@ -42,13 +43,31 @@ function openSettingsModal() {
         <label class="field-label" for="set-edge">${t('edgeUrlLabel')}</label>
         <input class="input" id="set-edge" type="url" value="${esc(s.edgeUrl)}" placeholder="https://...supabase.co/functions/v1/ai-slides">
       </div>
+      <div id="set-test-out" style="font-size:0.83rem;line-height:1.45;color:var(--ink-2);min-height:18px"></div>
       <div style="display:flex;justify-content:space-between;gap:10px;margin-top:8px;flex-wrap:wrap">
-        <button type="button" class="btn btn-sm btn-glass" id="set-clear">${t('clearKey')}</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn btn-sm btn-glass" id="set-test">${icon('sparkles', 14)} Проверить связь</button>
+          <button type="button" class="btn btn-sm btn-glass" id="set-clear">${t('clearKey')}</button>
+        </div>
         <button type="submit" class="btn btn-white">${icon('check', 15)} ${t('saveSettings')}</button>
       </div>
     </form>
   `;
   openModal(t('settingsTitle'), html, (panel) => {
+    const out = panel.querySelector('#set-test-out');
+    panel.querySelector('#set-test')?.addEventListener('click', async () => {
+      saveSettings({
+        geminiKey: panel.querySelector('#set-key').value.trim(),
+        edgeUrl: panel.querySelector('#set-edge').value.trim(),
+      });
+      if (out) { out.style.color = 'var(--ink-2)'; out.textContent = 'Проверяем подключение…'; }
+      const res = await testAIConnection();
+      if (out) {
+        out.style.color = res.ok ? 'var(--emerald)' : 'var(--danger)';
+        out.textContent = res.msg;
+      }
+      renderTopbar();
+    });
     panel.querySelector('#set-clear')?.addEventListener('click', () => {
       saveSettings({ geminiKey: '' });
       panel.querySelector('#set-key').value = '';

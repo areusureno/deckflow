@@ -33,15 +33,20 @@ async function discoverFlashModel(apiKey: string): Promise<string | null> {
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  if (req.method === 'GET') {
+    return json({ ok: true, hasKey: Boolean(Deno.env.get('GEMINI_API_KEY')) });
+  }
 
   try {
     const apiKey = Deno.env.get('GEMINI_API_KEY');
+    const body = await req.json();
+    const action = String(body.action || 'generate');
+    if (action === 'ping') {
+      return json({ ok: true, hasKey: Boolean(apiKey) });
+    }
     if (!apiKey) {
       return json({ error: 'GEMINI_API_KEY не задан в Supabase Secrets' }, 500);
     }
-
-    const body = await req.json();
-    const action = String(body.action || 'generate');
     if (!ALLOWED_ACTIONS.has(action)) {
       return json({ error: 'Unsupported action' }, 400);
     }

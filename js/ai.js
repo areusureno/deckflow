@@ -77,20 +77,25 @@ async function callGeminiDirect(apiKey, prompt, images = [], temperature = 0.45)
     if (!model || tried.has(model)) continue;
     tried.add(model);
 
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts }],
-          generationConfig: {
-            temperature,
-            responseMimeType: 'application/json',
-          },
-        }),
-      }
-    );
+    let res;
+    try {
+      res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts }],
+            generationConfig: {
+              temperature,
+              responseMimeType: 'application/json',
+            },
+          }),
+        }
+      );
+    } catch {
+      throw new Error('Не удалось достучаться до Google Gemini API. Проверь интернет / VPN или блокировщик рекламы.');
+    }
 
     if (res.ok) {
       const data = await res.json();
@@ -132,19 +137,24 @@ async function callAI(action, prompt, images = [], temperature = 0.45) {
     throw new Error('Укажи ключ Google AI Studio в разделе «AI / Ключ» или настрой Supabase Edge Function.');
   }
 
-  const res = await fetch(edgeUrl, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(CONFIG.SUPABASE_ANON_KEY ? { apikey: CONFIG.SUPABASE_ANON_KEY, Authorization: `Bearer ${CONFIG.SUPABASE_ANON_KEY}` } : {}),
-    },
-    body: JSON.stringify({
-      action,
-      prompt,
-      images: images.slice(0, 6),
-      temperature,
-    }),
-  });
+  let res;
+  try {
+    res = await fetch(edgeUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(CONFIG.SUPABASE_ANON_KEY ? { apikey: CONFIG.SUPABASE_ANON_KEY, Authorization: `Bearer ${CONFIG.SUPABASE_ANON_KEY}` } : {}),
+      },
+      body: JSON.stringify({
+        action,
+        prompt,
+        images: images.slice(0, 6),
+        temperature,
+      }),
+    });
+  } catch {
+    throw new Error('Сервер ai-slides недоступен (функция ещё не задеплоена в Supabase или не выключен Verify JWT). Открой «AI / Ключ» сверху: задеплой ai-slides или вставь свой бесплатный ключ Google AI Studio.');
+  }
 
   const payload = await res.json().catch(() => ({}));
   if (!res.ok || !payload?.ok) {
@@ -155,6 +165,46 @@ async function callAI(action, prompt, images = [], temperature = 0.45) {
     throw new Error(msg);
   }
   return payload.data;
+}
+
+export async function testAIConnection() {
+  const settings = getSettings();
+  if (settings.geminiKey) {
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(settings.geminiKey)}`);
+      if (res.ok) return { ok: true, msg: 'Подключено напрямую через твой ключ Google AI Studio ✓' };
+      const err = await res.text().catch(() => '');
+      return { ok: false, msg: `Ключ Google AI Studio отклонён (${res.status}): ${err.slice(0, 120)}` };
+    } catch {
+      return { ok: false, msg: 'Сеть блокирует доступ к generativelanguage.googleapis.com (проверь интернет / VPN).' };
+    }
+  }
+
+  const edgeUrl = settings.edgeUrl || CONFIG.AI_EDGE_URL;
+  if (!edgeUrl) return { ok: false, msg: 'Не задан ни ключ Gemini, ни URL Supabase Edge Function.' };
+
+  try {
+    const res = await fetch(edgeUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(CONFIG.SUPABASE_ANON_KEY ? { apikey: CONFIG.SUPABASE_ANON_KEY, Authorization: `Bearer ${CONFIG.SUPABASE_ANON_KEY}` } : {}),
+      },
+      body: JSON.stringify({ action: 'ping' }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data?.ok) {
+      return data.hasKey === false
+        ? { ok: false, msg: 'Функция ai-slides работает, но в Supabase Secrets не задан GEMINI_API_KEY.' }
+        : { ok: true, msg: 'Подключено через сервер Supabase (ai-slides) ✓' };
+    }
+    if (res.status === 400 && /Unsupported action/i.test(String(data?.error || ''))) {
+      return { ok: true, msg: 'Функция ai-slides в Supabase активна и отвечает ✓' };
+    }
+    return { ok: false, msg: `Сервер ответил ${res.status}: ${data?.error || 'проверь деплой и Verify JWT = OFF'}` };
+  } catch {
+    return { ok: false, msg: 'Функция ai-slides не отвечает (CORS / 404). Проверь: 1) функция создана ровно с именем ai-slides и нажата Deploy; 2) в Details выключен Verify JWT — либо просто вставь свой ключ Google AI Studio выше.' };
+  }
 }
 
 function packBriefContext(brief) {
