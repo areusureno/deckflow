@@ -13,21 +13,34 @@ const CORS = {
 };
 
 const ALLOWED_ACTIONS = new Set(['outline', 'generate', 'refine', 'qa']);
-const PREFERRED_MODELS = ['gemini-flash-latest', 'gemini-flash-lite-latest'];
+const PREFERRED_MODELS = [
+  'gemini-flash-latest',
+  'gemini-flash-lite-latest',
+  'gemini-2.5-flash-lite',
+  'gemini-2.5-flash',
+];
 
-async function discoverFlashModel(apiKey: string): Promise<string | null> {
+async function discoverCandidateModels(apiKey: string): Promise<string[]> {
   try {
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
-    if (!res.ok) return null;
+    if (!res.ok) return [];
     const data = await res.json();
-    const models = (data.models || []).filter((m: Record<string, unknown>) =>
-      Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent')
-    );
-    const pick = models.find((m: Record<string, string>) => /flash/i.test(m.name) && !/image|audio|tts|2\.0|1\.5/i.test(m.name))
-      || models.find((m: Record<string, string>) => /gemini/i.test(m.name));
-    return pick ? String(pick.name).replace(/^models\//, '') : null;
+    const models = (data.models || [])
+      .filter((m: Record<string, unknown>) =>
+        Array.isArray(m.supportedGenerationMethods) &&
+        m.supportedGenerationMethods.includes('generateContent') &&
+        /^models\/gemini-/i.test(String(m.name || '')) &&
+        !/image|audio|tts|embed|aqa|veo|lyria|robotics|computer-use|live|dialog|exp-0|1\.0|1\.5|2\.0/i.test(String(m.name || ''))
+      )
+      .map((m: Record<string, string>) => String(m.name).replace(/^models\//, ''));
+
+    models.sort((a: string, b: string) => {
+      const score = (n: string) => (/flash-lite/i.test(n) ? 0 : /flash/i.test(n) ? 1 : /pro/i.test(n) ? 2 : 3);
+      return score(a) - score(b);
+    });
+    return models.slice(0, 8);
   } catch {
-    return null;
+    return [];
   }
 }
 
@@ -73,62 +86,78 @@ Deno.serve(async (req) => {
 
     const tried = new Set<string>();
     const candidates = [...PREFERRED_MODELS];
+    const saw503: string[] = [];
+    let discoveredLoaded = false;
     let lastStatus = 502;
     let lastDetail = '';
 
-    for (let i = 0; i < candidates.length; i++) {
+    const invoke = (model: string) => fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts }],
+          generationConfig: {
+            temperature,
+            responseMimeType: 'application/json',
+          },
+        }),
+      }
+    );
+
+    const parseOk = async (res: Response, model: string) => {
+      const data = await res.json();
+      const raw = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}')
+        .trim()
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/i, '')
+        .trim();
+      let parsed: unknown = {};
+      try {
+        parsed = JSON.parse(raw || '{}');
+      } catch {
+        const first = raw.indexOf('{');
+        const last = raw.lastIndexOf('}');
+        if (first >= 0 && last > first) parsed = JSON.parse(raw.slice(first, last + 1));
+      }
+      return json({ ok: true, model, data: parsed });
+    };
+
+    for (let i = 0; i < candidates.length && tried.size < 7; i++) {
       const model = candidates[i];
       if (!model || tried.has(model)) continue;
       tried.add(model);
 
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ role: 'user', parts }],
-            generationConfig: {
-              temperature,
-              responseMimeType: 'application/json',
-            },
-          }),
-        }
-      );
-
-      if (res.ok) {
-        const data = await res.json();
-        const raw = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}')
-          .trim()
-          .replace(/^```(?:json)?\s*/i, '')
-          .replace(/\s*```$/i, '')
-          .trim();
-        let parsed: unknown = {};
-        try {
-          parsed = JSON.parse(raw || '{}');
-        } catch {
-          const first = raw.indexOf('{');
-          const last = raw.lastIndexOf('}');
-          if (first >= 0 && last > first) parsed = JSON.parse(raw.slice(first, last + 1));
-        }
-        return json({ ok: true, model, data: parsed });
-      }
+      const res = await invoke(model);
+      if (res.ok) return await parseOk(res, model);
 
       lastStatus = res.status;
       lastDetail = (await res.text().catch(() => '')).slice(0, 300);
+      if (res.status === 503) saw503.push(model);
 
       if ([400, 404, 429, 503].includes(res.status)) {
-        if (res.status === 503) await new Promise((r) => setTimeout(r, 700));
-        if (i === candidates.length - 1) {
-          const discovered = await discoverFlashModel(apiKey);
-          if (discovered && !tried.has(discovered)) candidates.push(discovered);
+        if (!discoveredLoaded) {
+          discoveredLoaded = true;
+          const extra = await discoverCandidateModels(apiKey);
+          for (const m of extra) {
+            if (!tried.has(m) && !candidates.includes(m)) candidates.push(m);
+          }
         }
+        if (res.status === 503) await new Promise((r) => setTimeout(r, 900));
         continue;
       }
       break;
     }
 
-    return json({ error: `Gemini error ${lastStatus}`, detail: lastDetail }, 502);
+    if (saw503.length) {
+      await new Promise((r) => setTimeout(r, 2000));
+      const retryModel = saw503.find((m) => /lite/i.test(m)) || saw503[0];
+      const res = await invoke(retryModel);
+      if (res.ok) return await parseOk(res, retryModel);
+    }
+
+    return json({ error: `Gemini error ${lastStatus}`, detail: lastDetail, tried: [...tried] }, 502);
   } catch (err) {
     return json({ error: String((err as Error)?.message || err) }, 400);
   }

@@ -40,19 +40,27 @@ function safeParseJson(raw) {
   }
 }
 
-async function discoverFlashModel(apiKey) {
+async function discoverCandidateModels(apiKey) {
   try {
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
-    if (!res.ok) return null;
+    if (!res.ok) return [];
     const data = await res.json();
-    const models = (data.models || []).filter((m) =>
-      Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent')
-    );
-    const pick = models.find((m) => /flash/i.test(m.name) && !/image|audio|tts|2\.0|1\.5/i.test(m.name))
-      || models.find((m) => /gemini/i.test(m.name));
-    return pick ? String(pick.name).replace(/^models\//, '') : null;
+    const models = (data.models || [])
+      .filter((m) =>
+        Array.isArray(m.supportedGenerationMethods) &&
+        m.supportedGenerationMethods.includes('generateContent') &&
+        /^models\/gemini-/i.test(m.name) &&
+        !/image|audio|tts|embed|aqa|veo|lyria|robotics|computer-use|live|dialog|exp-0|1\.0|1\.5|2\.0/i.test(m.name)
+      )
+      .map((m) => String(m.name).replace(/^models\//, ''));
+
+    models.sort((a, b) => {
+      const score = (n) => (/flash-lite/i.test(n) ? 0 : /flash/i.test(n) ? 1 : /pro/i.test(n) ? 2 : 3);
+      return score(a) - score(b);
+    });
+    return models.slice(0, 8);
   } catch {
-    return null;
+    return [];
   }
 }
 
@@ -70,16 +78,13 @@ async function callGeminiDirect(apiKey, prompt, images = [], temperature = 0.45)
 
   const tried = new Set();
   const candidates = [...CONFIG.PREFERRED_MODELS];
+  const saw503 = [];
+  let discoveredLoaded = false;
   let lastErr = 'Ошибка Gemini API';
 
-  for (let i = 0; i < candidates.length; i++) {
-    const model = candidates[i];
-    if (!model || tried.has(model)) continue;
-    tried.add(model);
-
-    let res;
+  const invokeModel = async (model) => {
     try {
-      res = await fetch(
+      return await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
         {
           method: 'POST',
@@ -96,7 +101,14 @@ async function callGeminiDirect(apiKey, prompt, images = [], temperature = 0.45)
     } catch {
       throw new Error('Не удалось достучаться до Google Gemini API. Проверь интернет / VPN или блокировщик рекламы.');
     }
+  };
 
+  for (let i = 0; i < candidates.length && tried.size < 7; i++) {
+    const model = candidates[i];
+    if (!model || tried.has(model)) continue;
+    tried.add(model);
+
+    const res = await invokeModel(model);
     if (res.ok) {
       const data = await res.json();
       const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
@@ -105,21 +117,37 @@ async function callGeminiDirect(apiKey, prompt, images = [], temperature = 0.45)
 
     const errText = await res.text().catch(() => '');
     lastErr = res.status === 503
-      ? 'Серверы Gemini временно перегружены (503) — попробуй ещё раз через пару секунд.'
+      ? 'Серверы Google Gemini сейчас сильно перегружены (503) — все резервные модели заняты. Попробуй снова через 10–15 секунд.'
       : res.status === 429
         ? 'Достигнут лимит Free Tier — подожди немного и повтори.'
         : `Gemini API ${res.status}: ${errText.slice(0, 180)}`;
 
+    if (res.status === 503) saw503.push(model);
+
     if ([400, 404, 429, 503].includes(res.status)) {
-      if (res.status === 503) await new Promise((r) => setTimeout(r, 700));
-      if (i === candidates.length - 1) {
-        const discovered = await discoverFlashModel(apiKey);
-        if (discovered && !tried.has(discovered)) candidates.push(discovered);
+      if (!discoveredLoaded) {
+        discoveredLoaded = true;
+        const extra = await discoverCandidateModels(apiKey);
+        for (const m of extra) {
+          if (!tried.has(m) && !candidates.includes(m)) candidates.push(m);
+        }
       }
+      if (res.status === 503) await new Promise((r) => setTimeout(r, 900));
       continue;
     }
     throw new Error(lastErr);
   }
+
+  if (saw503.length) {
+    await new Promise((r) => setTimeout(r, 2200));
+    const retryModel = saw503.find((m) => /lite/i.test(m)) || saw503[0];
+    const res = await invokeModel(retryModel);
+    if (res.ok) {
+      const data = await res.json();
+      return safeParseJson(data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
+    }
+  }
+
   throw new Error(lastErr);
 }
 
@@ -137,34 +165,42 @@ async function callAI(action, prompt, images = [], temperature = 0.45) {
     throw new Error('Укажи ключ Google AI Studio в разделе «AI / Ключ» или настрой Supabase Edge Function.');
   }
 
-  let res;
-  try {
-    res = await fetch(edgeUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(CONFIG.SUPABASE_ANON_KEY ? { apikey: CONFIG.SUPABASE_ANON_KEY, Authorization: `Bearer ${CONFIG.SUPABASE_ANON_KEY}` } : {}),
-      },
-      body: JSON.stringify({
-        action,
-        prompt,
-        images: images.slice(0, 6),
-        temperature,
-      }),
-    });
-  } catch {
-    throw new Error('Сервер ai-slides недоступен (функция ещё не задеплоена в Supabase или не выключен Verify JWT). Открой «AI / Ключ» сверху: задеплой ai-slides или вставь свой бесплатный ключ Google AI Studio.');
-  }
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let res;
+    try {
+      res = await fetch(edgeUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(CONFIG.SUPABASE_ANON_KEY ? { apikey: CONFIG.SUPABASE_ANON_KEY, Authorization: `Bearer ${CONFIG.SUPABASE_ANON_KEY}` } : {}),
+        },
+        body: JSON.stringify({
+          action,
+          prompt,
+          images: images.slice(0, 6),
+          temperature,
+        }),
+      });
+    } catch {
+      throw new Error('Сервер ai-slides недоступен (функция ещё не задеплоена в Supabase или не выключен Verify JWT). Открой «AI / Ключ» сверху: задеплой ai-slides или вставь свой бесплатный ключ Google AI Studio.');
+    }
 
-  const payload = await res.json().catch(() => ({}));
-  if (!res.ok || !payload?.ok) {
+    const payload = await res.json().catch(() => ({}));
+    if (res.ok && payload?.ok) return payload.data;
+
     const msg = payload?.error || `Edge Function ${res.status}`;
+    if (attempt === 0 && (/503/.test(msg) || res.status === 503)) {
+      await new Promise((r) => setTimeout(r, 1800));
+      continue;
+    }
     if (res.status === 404) {
       throw new Error('Функция ai-slides ещё не задеплоена в Supabase. Задеплой её или вставь свой бесплатный ключ Google AI Studio в «AI / Ключ».');
     }
+    if (/503/.test(msg)) {
+      throw new Error('У Google Gemini сейчас пик нагрузки (503) на всех резервных моделях — попробуй нажать ещё раз через 10 секунд.');
+    }
     throw new Error(msg);
   }
-  return payload.data;
 }
 
 export async function testAIConnection() {
