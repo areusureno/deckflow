@@ -8,7 +8,7 @@ import { SHOWCASE_DECKS, cloneShowcaseDeck } from '../demos.js';
 import { renderSlideHTML, applyPathEdit, remixSlideLayout, fitSlideBox, esc } from '../renderer.js';
 import { compressImageFile } from '../files.js';
 import { searchEditorialImages } from '../media.js';
-import { refineSlideAI, generateDefenseQA } from '../ai.js';
+import { refineSlideAI, generateDefenseQA } from '../ai.js?v=3';
 import { exportDeckPDF, exportDeckPPTX, exportDeckPNGZip } from '../exporter.js';
 import { openPresenter } from './presenter.js';
 import { openModal, closeModal, renderWorldCard, showToast } from '../ui.js';

@@ -1,6 +1,6 @@
 // 3-шаговый студийный AI-движок DeckFlow (Outline -> Art-Directed Full Deck -> Slide Polish & Defense Q&A)
 // Поддерживает: 1) Supabase Edge Function (ключ скрыт на сервере) и 2) Личный ключ Google AI Studio в Настройках.
-import { CONFIG } from './config.js';
+import { CONFIG } from './config.js?v=3';
 import { getSettings } from './storage.js';
 import { pickBestImageForSlide } from './media.js';
 import { resolveVariant } from './themes.js';
@@ -49,16 +49,22 @@ async function discoverCandidateModels(apiKey) {
       .filter((m) =>
         Array.isArray(m.supportedGenerationMethods) &&
         m.supportedGenerationMethods.includes('generateContent') &&
-        /^models\/gemini-/i.test(m.name) &&
-        !/image|audio|tts|embed|aqa|veo|lyria|robotics|computer-use|live|dialog|exp-0|1\.0|1\.5|2\.0/i.test(m.name)
+        /^models\/(gemini-|gemma-3-)/i.test(m.name) &&
+        !/image|audio|tts|embed|aqa|veo|lyria|robotics|computer-use|live|dialog|exp-0|1\.0|1\.5/i.test(m.name)
       )
       .map((m) => String(m.name).replace(/^models\//, ''));
 
+    // Сначала flash-lite (реже всего ловит 503), затем flash, затем pro, в самом конце gemma-3
     models.sort((a, b) => {
-      const score = (n) => (/flash-lite/i.test(n) ? 0 : /flash/i.test(n) ? 1 : /pro/i.test(n) ? 2 : 3);
+      const score = (n) => (
+        /gemma/i.test(n) ? 4
+          : /flash-lite/i.test(n) ? 0
+            : /flash/i.test(n) ? 1
+              : /pro/i.test(n) ? 2 : 3
+      );
       return score(a) - score(b);
     });
-    return models.slice(0, 8);
+    return models.slice(0, 10);
   } catch {
     return [];
   }
@@ -77,12 +83,18 @@ async function callGeminiDirect(apiKey, prompt, images = [], temperature = 0.45)
   }
 
   const tried = new Set();
+  const log = [];
   const candidates = [...CONFIG.PREFERRED_MODELS];
   const saw503 = [];
   let discoveredLoaded = false;
   let lastErr = 'Ошибка Gemini API';
 
   const invokeModel = async (model) => {
+    const isGemma = /^gemma/i.test(model);
+    const reqParts = isGemma ? [{ text: prompt }] : parts;
+    const generationConfig = isGemma
+      ? { temperature }
+      : { temperature, responseMimeType: 'application/json' };
     try {
       return await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
@@ -90,11 +102,8 @@ async function callGeminiDirect(apiKey, prompt, images = [], temperature = 0.45)
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            contents: [{ role: 'user', parts }],
-            generationConfig: {
-              temperature,
-              responseMimeType: 'application/json',
-            },
+            contents: [{ role: 'user', parts: reqParts }],
+            generationConfig,
           }),
         }
       );
@@ -103,7 +112,7 @@ async function callGeminiDirect(apiKey, prompt, images = [], temperature = 0.45)
     }
   };
 
-  for (let i = 0; i < candidates.length && tried.size < 7; i++) {
+  for (let i = 0; i < candidates.length && tried.size < 9; i++) {
     const model = candidates[i];
     if (!model || tried.has(model)) continue;
     tried.add(model);
@@ -115,12 +124,13 @@ async function callGeminiDirect(apiKey, prompt, images = [], temperature = 0.45)
       return safeParseJson(text);
     }
 
+    log.push(`${model}:${res.status}`);
     const errText = await res.text().catch(() => '');
     lastErr = res.status === 503
-      ? 'Серверы Google Gemini сейчас сильно перегружены (503) — все резервные модели заняты. Попробуй снова через 10–15 секунд.'
+      ? `Пик нагрузки Google (503) на всех моделях [${log.join(', ')}]. Подожди 10–15 сек и нажми снова.`
       : res.status === 429
-        ? 'Достигнут лимит Free Tier — подожди немного и повтори.'
-        : `Gemini API ${res.status}: ${errText.slice(0, 180)}`;
+        ? `Лимит Free Tier (429) [${log.join(', ')}] — подожди минуту.`
+        : `Gemini API ${res.status} (${model}): ${errText.slice(0, 150)}`;
 
     if (res.status === 503) saw503.push(model);
 
@@ -132,14 +142,14 @@ async function callGeminiDirect(apiKey, prompt, images = [], temperature = 0.45)
           if (!tried.has(m) && !candidates.includes(m)) candidates.push(m);
         }
       }
-      if (res.status === 503) await new Promise((r) => setTimeout(r, 900));
+      if (res.status === 503) await new Promise((r) => setTimeout(r, 700));
       continue;
     }
     throw new Error(lastErr);
   }
 
   if (saw503.length) {
-    await new Promise((r) => setTimeout(r, 2200));
+    await new Promise((r) => setTimeout(r, 2000));
     const retryModel = saw503.find((m) => /lite/i.test(m)) || saw503[0];
     const res = await invokeModel(retryModel);
     if (res.ok) {
@@ -207,6 +217,10 @@ export async function testAIConnection() {
   const settings = getSettings();
   if (settings.geminiKey) {
     try {
+      const models = await discoverCandidateModels(settings.geminiKey);
+      if (models.length) {
+        return { ok: true, msg: `Ключ Google AI Studio активен ✓ Доступно моделей: ${models.slice(0, 5).join(', ')}` };
+      }
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(settings.geminiKey)}`);
       if (res.ok) return { ok: true, msg: 'Подключено напрямую через твой ключ Google AI Studio ✓' };
       const err = await res.text().catch(() => '');

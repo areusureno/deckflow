@@ -6,7 +6,7 @@ import { t, getLang } from '../i18n.js';
 import { icon } from '../icons.js';
 import { THEMES, LAYOUTS, getTheme, resolveVariant } from '../themes.js';
 import { parseSourceFile, compressImageFile } from '../files.js';
-import { generateOutline, generateFullDeck } from '../ai.js';
+import { generateOutline, generateFullDeck } from '../ai.js?v=3';
 import { saveDeck } from '../storage.js';
 import { esc } from '../renderer.js';
 import { renderWorldCard, showToast } from '../ui.js';

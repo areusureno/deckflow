@@ -29,16 +29,21 @@ async function discoverCandidateModels(apiKey: string): Promise<string[]> {
       .filter((m: Record<string, unknown>) =>
         Array.isArray(m.supportedGenerationMethods) &&
         m.supportedGenerationMethods.includes('generateContent') &&
-        /^models\/gemini-/i.test(String(m.name || '')) &&
-        !/image|audio|tts|embed|aqa|veo|lyria|robotics|computer-use|live|dialog|exp-0|1\.0|1\.5|2\.0/i.test(String(m.name || ''))
+        /^models\/(gemini-|gemma-3-)/i.test(String(m.name || '')) &&
+        !/image|audio|tts|embed|aqa|veo|lyria|robotics|computer-use|live|dialog|exp-0|1\.0|1\.5/i.test(String(m.name || ''))
       )
       .map((m: Record<string, string>) => String(m.name).replace(/^models\//, ''));
 
     models.sort((a: string, b: string) => {
-      const score = (n: string) => (/flash-lite/i.test(n) ? 0 : /flash/i.test(n) ? 1 : /pro/i.test(n) ? 2 : 3);
+      const score = (n: string) => (
+        /gemma/i.test(n) ? 4
+          : /flash-lite/i.test(n) ? 0
+            : /flash/i.test(n) ? 1
+              : /pro/i.test(n) ? 2 : 3
+      );
       return score(a) - score(b);
     });
-    return models.slice(0, 8);
+    return models.slice(0, 10);
   } catch {
     return [];
   }
@@ -91,20 +96,24 @@ Deno.serve(async (req) => {
     let lastStatus = 502;
     let lastDetail = '';
 
-    const invoke = (model: string) => fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts }],
-          generationConfig: {
-            temperature,
-            responseMimeType: 'application/json',
-          },
-        }),
-      }
-    );
+    const invoke = (model: string) => {
+      const isGemma = /^gemma/i.test(model);
+      const reqParts = isGemma ? [{ text: prompt }] : parts;
+      const generationConfig = isGemma
+        ? { temperature }
+        : { temperature, responseMimeType: 'application/json' };
+      return fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: reqParts }],
+            generationConfig,
+          }),
+        }
+      );
+    };
 
     const parseOk = async (res: Response, model: string) => {
       const data = await res.json();

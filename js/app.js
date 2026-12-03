@@ -3,12 +3,12 @@ import { t, getLang, setLang } from './i18n.js';
 import { icon } from './icons.js';
 import { initTelegram, setTelegramBack, haptic } from './telegram.js';
 import { getSettings, saveSettings } from './storage.js';
-import { testAIConnection } from './ai.js';
+import { testAIConnection } from './ai.js?v=3';
 import { esc } from './renderer.js';
 import { openModal, closeModal, showToast } from './ui.js';
 import { renderHome } from './views/home.js';
-import { renderCreator } from './views/creator.js';
-import { renderEditor } from './views/editor.js';
+import { renderCreator } from './views/creator.js?v=3';
+import { renderEditor } from './views/editor.js?v=3';
 
 const topbarEl = document.getElementById('topbar');
 const appEl = document.getElementById('app');
