@@ -1,0 +1,618 @@
+/* DeckFlow Slide Core — Жёсткий 16:9 (1280×720) арт-директорский движок
+   Все 12 композиций выверены в абсолютных координатах, поэтому композиция и типографика
+   НЕ разъезжаются ни на телефоне в Telegram, ни на ноутбуке, ни при экспорте в PDF. */
+
+.slide-scaler {
+  width: 1280px;
+  height: 720px;
+  transform-origin: top left;
+  transform: scale(var(--slide-scale, 1));
+}
+
+.slide-frame {
+  position: relative;
+  width: 1280px;
+  height: 720px;
+  overflow: hidden;
+  background: var(--s-bg, #FFFFFF);
+  color: var(--s-ink, #111318);
+  font-family: var(--s-font-body, 'Manrope', 'Inter', sans-serif);
+  -webkit-font-smoothing: antialiased;
+  user-select: text;
+}
+
+/* Внутренняя безопасная зона (margin safe-area) */
+.s-inner {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  padding: var(--s-pad-top, 52px) var(--s-pad-x, 66px) var(--s-pad-bot, 48px);
+  display: flex;
+  flex-direction: column;
+}
+
+/* Редактируемые зоны в Редакторе */
+.slide-frame [contenteditable="true"] {
+  outline: none;
+  border-radius: 6px;
+  transition: box-shadow .16s ease, background .16s ease;
+}
+.slide-frame [contenteditable="true"]:hover {
+  box-shadow: 0 0 0 1.5px var(--s-accent-soft, rgba(128, 128, 128, 0.25));
+}
+.slide-frame [contenteditable="true"]:focus {
+  box-shadow: 0 0 0 2px var(--s-accent, #0066CC);
+  background: var(--s-accent-soft, rgba(0, 102, 204, 0.07));
+}
+
+/* ── Общая шапка и подвал слайда ── */
+.s-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 24px;
+  flex: none;
+}
+.s-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--s-accent);
+}
+.s-eyebrow::before {
+  content: '';
+  width: 22px;
+  height: 2px;
+  background: var(--s-accent);
+  border-radius: 2px;
+  flex: none;
+}
+.s-index {
+  font-family: var(--s-font-num, var(--s-font-mono, monospace));
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--s-muted);
+}
+
+.s-header {
+  margin-bottom: 28px;
+  flex: none;
+}
+.s-h2 {
+  margin: 0;
+  font-family: var(--s-font-head);
+  font-size: 46px;
+  font-weight: var(--s-head-weight, 700);
+  line-height: 1.08;
+  letter-spacing: var(--s-head-tracking, -0.028em);
+  color: var(--s-ink);
+  max-width: 1020px;
+}
+.s-h2.size-md { font-size: 38px; line-height: 1.12; }
+.s-h2.size-sm { font-size: 32px; line-height: 1.16; }
+
+.s-lead {
+  margin: 12px 0 0;
+  font-size: 19px;
+  line-height: 1.48;
+  color: var(--s-muted);
+  max-width: 860px;
+}
+
+.s-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.s-footer {
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid var(--s-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  color: var(--s-muted);
+  flex: none;
+}
+
+/* ═══════════════════════════════════════════════════
+   12 КОМПОЗИЦИЙ (ANTI-COLLISION STUDIO LAYOUTS)
+   ═══════════════════════════════════════════════════ */
+
+/* 1. COVER — Hero Title */
+.s-layout-cover .s-inner {
+  justify-content: space-between;
+}
+.s-cover-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 44px;
+  align-items: center;
+}
+.s-cover-grid.no-media {
+  grid-template-columns: 1fr;
+}
+.s-cover-title {
+  margin: 0 0 22px;
+  font-family: var(--s-font-head);
+  font-size: 68px;
+  font-weight: var(--s-head-weight, 700);
+  line-height: 1.03;
+  letter-spacing: var(--s-head-tracking, -0.032em);
+  color: var(--s-ink);
+}
+.s-cover-title.size-md { font-size: 56px; line-height: 1.06; }
+.s-cover-title.size-sm { font-size: 46px; line-height: 1.1; }
+.s-cover-sub {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.48;
+  color: var(--s-muted);
+  max-width: 680px;
+}
+.s-cover-media {
+  position: relative;
+  width: 100%;
+  height: 470px;
+  border-radius: var(--s-radius, 18px);
+  overflow: hidden;
+  border: 1px solid var(--s-line);
+  background: var(--s-surface);
+}
+.s-cover-media img {
+  width: 100%; height: 100%; object-fit: cover;
+}
+.s-cover-media.fit-contain img { object-fit: contain; padding: 14px; }
+
+/* 2. STATEMENT — Big Quote / Pull Thesis */
+.s-statement-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  max-width: 1040px;
+  padding: 12px 0;
+}
+.s-quote-mark {
+  font-family: var(--s-font-head);
+  font-size: 92px;
+  line-height: 0.6;
+  color: var(--s-accent);
+  opacity: 0.45;
+  margin-bottom: 18px;
+}
+.s-statement-text {
+  margin: 0;
+  font-family: var(--s-font-head);
+  font-size: 50px;
+  font-weight: var(--s-head-weight, 700);
+  line-height: 1.15;
+  letter-spacing: var(--s-head-tracking, -0.025em);
+  color: var(--s-ink);
+}
+.s-statement-text.size-md { font-size: 40px; line-height: 1.22; }
+.s-statement-text.size-sm { font-size: 32px; line-height: 1.28; }
+.s-statement-attr {
+  margin-top: 28px;
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--s-accent);
+}
+.s-statement-attr::before {
+  content: '';
+  width: 36px; height: 2px; background: var(--s-accent);
+}
+.s-statement-note {
+  margin: 14px 0 0;
+  font-size: 18px; line-height: 1.5; color: var(--s-muted); max-width: 820px;
+}
+
+/* 3. SPLIT — Editorial 50/50 Visual + Insights */
+.s-split-grid {
+  flex: 1; min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1.02fr;
+  gap: 44px;
+  align-items: stretch;
+}
+.s-split-copy {
+  display: flex; flex-direction: column; justify-content: center; gap: 18px;
+  min-height: 0;
+}
+.s-bullets {
+  list-style: none; margin: 0; padding: 0;
+  display: flex; flex-direction: column; gap: 14px;
+}
+.s-bullets li {
+  display: grid; grid-template-columns: 26px 1fr; gap: 12px; align-items: start;
+  font-size: 18.5px; line-height: 1.46; color: var(--s-ink);
+}
+.s-bullet-dot {
+  width: 22px; height: 22px; margin-top: 2px; border-radius: 999px;
+  display: grid; place-items: center;
+  background: var(--s-accent-soft); color: var(--s-accent);
+  font-family: var(--s-font-mono); font-size: 11px; font-weight: 700;
+}
+.s-media-frame {
+  position: relative;
+  width: 100%; height: 100%; min-height: 360px; max-height: 465px;
+  border-radius: var(--s-radius, 18px);
+  overflow: hidden;
+  background: var(--s-surface);
+  border: 1px solid var(--s-line);
+  display: flex; flex-direction: column;
+}
+.s-media-frame img {
+  width: 100%; height: 100%; object-fit: cover; flex: 1; min-height: 0;
+}
+.s-media-frame.fit-contain img { object-fit: contain; padding: 14px; }
+.s-media-caption {
+  position: absolute; left: 14px; right: 14px; bottom: 14px;
+  padding: 9px 14px; border-radius: 10px;
+  background: rgba(8, 10, 14, 0.72);
+  backdrop-filter: blur(12px);
+  color: #F4F5F8; font-size: 13px; line-height: 1.35;
+}
+.s-media-placeholder {
+  flex: 1; padding: 28px;
+  display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 12px;
+  background:
+    radial-gradient(circle at 80% 20%, var(--s-accent-soft), transparent 60%),
+    var(--s-surface);
+}
+.s-media-placeholder-tag {
+  font-size: 11.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+  padding: 5px 10px; border-radius: 999px;
+  background: var(--s-accent-soft); color: var(--s-accent);
+}
+.s-media-placeholder-title {
+  font-family: var(--s-font-head); font-size: 24px; font-weight: 700; color: var(--s-ink); line-height: 1.25;
+}
+.s-media-placeholder-brief {
+  font-size: 15.5px; line-height: 1.5; color: var(--s-muted);
+}
+
+/* 4. BENTO — Asymmetric Editorial Cards */
+.s-bento-grid {
+  flex: 1; min-height: 0;
+  display: grid; gap: 18px;
+}
+.s-bento-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+.s-bento-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+.s-bento-grid.cols-4 { grid-template-columns: 1.15fr 0.85fr; grid-template-rows: repeat(2, 1fr); }
+
+.s-card {
+  border-radius: var(--s-radius, 18px);
+  background: var(--s-surface);
+  border: 1px solid var(--s-line);
+  padding: 26px 28px;
+  display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+  overflow: hidden;
+}
+.s-card.accent-card {
+  background: var(--s-accent-soft);
+  border-color: var(--s-accent);
+}
+.s-card-kicker {
+  font-family: var(--s-font-mono);
+  font-size: 12.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--s-accent);
+}
+.s-card-title {
+  margin: 0;
+  font-family: var(--s-font-head);
+  font-size: 24px; font-weight: 700; line-height: 1.22; letter-spacing: -0.015em;
+  color: var(--s-ink);
+}
+.s-card-text {
+  margin: 0;
+  font-size: 16.5px; line-height: 1.48; color: var(--s-muted);
+}
+
+/* 5. METRICS — Hero Tabular KPIs */
+.s-metrics-grid {
+  flex: 1; min-height: 0;
+  display: grid; gap: 22px; align-items: stretch;
+}
+.s-metrics-grid.n-2 { grid-template-columns: repeat(2, 1fr); }
+.s-metrics-grid.n-3 { grid-template-columns: repeat(3, 1fr); }
+.s-metric-card {
+  border-radius: var(--s-radius, 18px);
+  background: var(--s-surface);
+  border: 1px solid var(--s-line);
+  padding: 34px 32px;
+  display: flex; flex-direction: column; justify-content: space-between;
+}
+.s-metric-val {
+  font-family: var(--s-font-head);
+  font-size: 74px; font-weight: 800; line-height: 1; letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--s-accent);
+}
+.s-metric-val.size-sm { font-size: 54px; }
+.s-metric-label {
+  font-size: 21px; font-weight: 700; color: var(--s-ink); margin: 16px 0 8px; line-height: 1.25;
+}
+.s-metric-note {
+  font-size: 16px; line-height: 1.48; color: var(--s-muted); margin: 0;
+}
+
+/* 6. TIMELINE — Historical / Process Chronology */
+.s-timeline {
+  flex: 1; min-height: 0;
+  display: grid; align-items: center;
+  position: relative;
+}
+.s-timeline-track {
+  position: relative;
+  display: grid; gap: 20px;
+  width: 100%;
+}
+.s-timeline-track.n-3 { grid-template-columns: repeat(3, 1fr); }
+.s-timeline-track.n-4 { grid-template-columns: repeat(4, 1fr); }
+.s-timeline-track.n-5 { grid-template-columns: repeat(5, 1fr); }
+.s-timeline-rail {
+  position: absolute; top: 38px; left: 20px; right: 20px; height: 2px;
+  background: linear-gradient(90deg, var(--s-accent), var(--s-line));
+}
+.s-tl-node {
+  position: relative; z-index: 2;
+  display: flex; flex-direction: column; gap: 14px;
+}
+.s-tl-date {
+  display: inline-flex; align-items: center; align-self: flex-start;
+  padding: 5px 12px; border-radius: 999px;
+  background: var(--s-accent); color: var(--s-on-accent, #FFFFFF);
+  font-family: var(--s-font-mono); font-size: 13px; font-weight: 700; letter-spacing: 0.04em;
+}
+.s-tl-dot {
+  width: 14px; height: 14px; border-radius: 50%;
+  background: var(--s-bg); border: 3px solid var(--s-accent);
+  margin-left: 10px;
+}
+.s-tl-card {
+  border-radius: var(--s-radius, 16px);
+  background: var(--s-surface);
+  border: 1px solid var(--s-line);
+  padding: 20px 20px 22px;
+  min-height: 210px;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.s-tl-title {
+  margin: 0; font-family: var(--s-font-head);
+  font-size: 20px; font-weight: 700; line-height: 1.24; color: var(--s-ink);
+}
+.s-tl-text {
+  margin: 0; font-size: 15px; line-height: 1.46; color: var(--s-muted);
+}
+
+/* 7. COMPARISON — Dual Contrast */
+.s-comp-grid {
+  flex: 1; min-height: 0;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 24px;
+}
+.s-comp-col {
+  border-radius: var(--s-radius, 18px);
+  background: var(--s-surface);
+  border: 1px solid var(--s-line);
+  padding: 28px 30px;
+  display: flex; flex-direction: column; gap: 18px;
+}
+.s-comp-col.right-col {
+  background: var(--s-accent-soft);
+  border-color: var(--s-accent);
+}
+.s-comp-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding-bottom: 14px; border-bottom: 1px solid var(--s-line);
+}
+.s-comp-head h3 {
+  margin: 0; font-family: var(--s-font-head);
+  font-size: 26px; font-weight: 700; color: var(--s-ink);
+}
+.s-comp-tag {
+  font-family: var(--s-font-mono); font-size: 12px; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase;
+  padding: 4px 10px; border-radius: 999px;
+  background: var(--s-bg); color: var(--s-accent); border: 1px solid var(--s-line);
+}
+.s-comp-list {
+  list-style: none; margin: 0; padding: 0;
+  display: flex; flex-direction: column; gap: 13px;
+}
+.s-comp-list li {
+  display: flex; gap: 10px; align-items: flex-start;
+  font-size: 17.5px; line-height: 1.44; color: var(--s-ink);
+}
+.s-comp-list li::before {
+  content: '—'; color: var(--s-accent); font-weight: 800; flex: none;
+}
+
+/* 8. CHART — Real Programmatic Vector SVG */
+.s-chart-grid {
+  flex: 1; min-height: 0;
+  display: grid; grid-template-columns: 1.38fr 0.62fr; gap: 32px; align-items: stretch;
+}
+.s-chart-box {
+  border-radius: var(--s-radius, 18px);
+  background: var(--s-surface);
+  border: 1px solid var(--s-line);
+  padding: 26px 30px;
+  display: flex; flex-direction: column; justify-content: center;
+}
+.s-chart-svg { width: 100%; height: 100%; max-height: 390px; overflow: visible; }
+.s-chart-aside {
+  display: flex; flex-direction: column; justify-content: center; gap: 16px;
+}
+
+/* 9. GALLERY — Museum Triptych / Visual Showcase */
+.s-gallery-grid {
+  flex: 1; min-height: 0;
+  display: grid; gap: 20px;
+}
+.s-gallery-grid.n-2 { grid-template-columns: repeat(2, 1fr); }
+.s-gallery-grid.n-3 { grid-template-columns: repeat(3, 1fr); }
+.s-gal-item {
+  border-radius: var(--s-radius, 18px);
+  background: var(--s-surface);
+  border: 1px solid var(--s-line);
+  overflow: hidden;
+  display: flex; flex-direction: column;
+}
+.s-gal-media {
+  flex: 1; min-height: 220px; overflow: hidden; background: var(--s-bg);
+  position: relative;
+}
+.s-gal-media img { width: 100%; height: 100%; object-fit: cover; }
+.s-gal-meta { padding: 16px 20px 18px; flex: none; }
+.s-gal-title { margin: 0 0 4px; font-family: var(--s-font-head); font-size: 20px; font-weight: 700; }
+.s-gal-cap { margin: 0; font-size: 14.5px; line-height: 1.42; color: var(--s-muted); }
+
+/* 10. TABLE — Structured Analytical Matrix */
+.s-table-wrap {
+  flex: 1; min-height: 0;
+  border-radius: var(--s-radius, 18px);
+  background: var(--s-surface);
+  border: 1px solid var(--s-line);
+  overflow: hidden;
+  display: flex; flex-direction: column;
+}
+.s-table {
+  width: 100%; border-collapse: collapse; height: 100%;
+}
+.s-table th {
+  text-align: left; padding: 18px 22px;
+  font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--s-accent);
+  border-bottom: 1.5px solid var(--s-line);
+  background: var(--s-accent-soft);
+}
+.s-table td {
+  padding: 16px 22px;
+  font-size: 16.5px; line-height: 1.4;
+  border-bottom: 1px solid var(--s-line);
+  color: var(--s-ink);
+  vertical-align: middle;
+}
+.s-table tr:last-child td { border-bottom: none; }
+.s-table td:first-child { font-weight: 700; }
+
+/* 11. CODE / FORMULA — Technical Block */
+.s-code-grid {
+  flex: 1; min-height: 0;
+  display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 28px; align-items: stretch;
+}
+.s-code-box {
+  border-radius: var(--s-radius, 18px);
+  background: #0B0D14; color: #E8ECF7;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 24px 28px;
+  display: flex; flex-direction: column; gap: 14px;
+  overflow: hidden;
+}
+.s-code-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  font-family: var(--s-font-mono); font-size: 12px; color: #8A93A8;
+  padding-bottom: 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+}
+.s-code-dots { display: flex; gap: 7px; }
+.s-code-dots i { width: 10px; height: 10px; border-radius: 50%; background: rgba(255,255,255,0.22); }
+.s-code-pre {
+  margin: 0; flex: 1; overflow: hidden;
+  font-family: var(--s-font-mono); font-size: 16.5px; line-height: 1.58;
+  white-space: pre-wrap; word-break: break-word;
+  color: #EDF1FA;
+}
+.s-code-notes {
+  display: flex; flex-direction: column; justify-content: center; gap: 14px;
+}
+
+/* 12. CLOSING — Key Takeaways + Academic Sources */
+.s-closing-grid {
+  flex: 1; min-height: 0;
+  display: grid; grid-template-columns: 1.12fr 0.88fr; gap: 36px; align-items: stretch;
+}
+.s-closing-grid.no-sources { grid-template-columns: 1fr; }
+.s-takeaways {
+  display: flex; flex-direction: column; justify-content: center; gap: 16px;
+}
+.s-takeaway-item {
+  display: grid; grid-template-columns: 44px 1fr; gap: 16px; align-items: start;
+  padding: 18px 22px; border-radius: var(--s-radius, 16px);
+  background: var(--s-surface); border: 1px solid var(--s-line);
+}
+.s-takeaway-num {
+  font-family: var(--s-font-head); font-size: 28px; font-weight: 800; line-height: 1;
+  color: var(--s-accent);
+}
+.s-takeaway-text {
+  font-size: 18px; line-height: 1.44; font-weight: 500; color: var(--s-ink);
+}
+.s-sources-panel {
+  border-radius: var(--s-radius, 18px);
+  background: var(--s-surface);
+  border: 1px solid var(--s-line);
+  padding: 26px 28px;
+  display: flex; flex-direction: column; gap: 14px;
+}
+.s-sources-title {
+  margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--s-accent);
+}
+.s-sources-list {
+  margin: 0; padding-left: 18px;
+  display: flex; flex-direction: column; gap: 10px;
+  font-size: 14.5px; line-height: 1.48; color: var(--s-muted);
+}
+
+/* ═══════════════════════════════════════════════════
+   ВЕКТОРНЫЙ PDF 16:9 PRINT ENGINE (1-В-1 БЕЗ ПОТЕРЬ)
+   ═══════════════════════════════════════════════════ */
+@page {
+  size: 1280px 720px;
+  margin: 0;
+}
+
+@media print {
+  html, body {
+    margin: 0 !important; padding: 0 !important;
+    background: #FFFFFF !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  #shell, #modal-bg, #presenter-root, #toast { display: none !important; }
+  #print-root {
+    display: block !important;
+    margin: 0; padding: 0;
+  }
+  #print-root .print-page {
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    page-break-after: always;
+    break-after: page;
+  }
+  #print-root .print-page:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+  #print-root .slide-frame {
+    box-shadow: none !important;
+    border-radius: 0 !important;
+  }
+}

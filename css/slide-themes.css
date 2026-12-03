@@ -1,0 +1,290 @@
+/* 7 полноценных визуальных миров DeckFlow (+ 2 подварианта для Античности и Тюркско-Казахского наследия) */
+
+/* ── 1. APPLE MINIMAL ── */
+.slide-frame[data-slide-theme="apple"] {
+  --s-bg: #FFFFFF;
+  --s-surface: #F6F7FA;
+  --s-ink: #0E1016;
+  --s-muted: #586070;
+  --s-accent: #0066CC;
+  --s-accent-2: #0F9D68;
+  --s-accent-soft: rgba(0, 102, 204, 0.08);
+  --s-on-accent: #FFFFFF;
+  --s-line: #E6E9F0;
+  --s-font-head: 'Manrope', 'Inter', -apple-system, sans-serif;
+  --s-font-body: 'Inter', 'Manrope', -apple-system, sans-serif;
+  --s-font-mono: 'JetBrains Mono', monospace;
+  --s-radius: 20px;
+  --s-head-weight: 700;
+  --s-head-tracking: -0.032em;
+}
+
+/* ── 2. LINEAR DARK TECH ── */
+.slide-frame[data-slide-theme="linear"] {
+  --s-bg: #08090E;
+  --s-surface: rgba(255, 255, 255, 0.045);
+  --s-ink: #F5F7FC;
+  --s-muted: #98A0B6;
+  --s-accent: #8B7DFF;
+  --s-accent-2: #38BDF8;
+  --s-accent-soft: rgba(139, 125, 255, 0.14);
+  --s-on-accent: #090A0F;
+  --s-line: rgba(255, 255, 255, 0.1);
+  --s-font-head: 'Manrope', 'Inter', sans-serif;
+  --s-font-body: 'Inter', 'Manrope', sans-serif;
+  --s-font-mono: 'JetBrains Mono', monospace;
+  --s-radius: 16px;
+  --s-head-weight: 700;
+  --s-head-tracking: -0.034em;
+}
+.s-ornament-linear {
+  position: absolute; inset: 0; pointer-events: none; z-index: 0;
+}
+.lin-grid {
+  position: absolute; inset: 0;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.032) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.032) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 45%, #000 30%, transparent 100%);
+}
+.lin-glow {
+  position: absolute; right: -120px; top: -120px; width: 620px; height: 620px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(126, 114, 255, 0.22) 0%, rgba(56, 189, 248, 0.06) 45%, transparent 72%);
+}
+
+/* ── 3. SWISS EDITORIAL / BEHANCE ── */
+.slide-frame[data-slide-theme="swiss"] {
+  --s-bg: #F3EFE6;
+  --s-surface: #EAE4D7;
+  --s-ink: #11110F;
+  --s-muted: #57534A;
+  --s-accent: #DE3B18;
+  --s-accent-2: #11110F;
+  --s-accent-soft: rgba(222, 59, 24, 0.1);
+  --s-on-accent: #FFFFFF;
+  --s-line: rgba(17, 17, 15, 0.16);
+  --s-font-head: 'Manrope', 'Inter', sans-serif;
+  --s-font-body: 'Inter', 'Manrope', sans-serif;
+  --s-font-mono: 'JetBrains Mono', monospace;
+  --s-radius: 4px;
+  --s-head-weight: 800;
+  --s-head-tracking: -0.04em;
+}
+.s-ornament-swiss { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.sw-rule-top {
+  position: absolute; top: 22px; left: 66px; right: 66px; height: 3px;
+  background: #11110F;
+}
+.sw-rule-bot {
+  position: absolute; bottom: 22px; left: 66px; right: 66px; height: 1px;
+  background: rgba(17, 17, 15, 0.25);
+}
+.slide-frame[data-slide-theme="swiss"] .s-card,
+.slide-frame[data-slide-theme="swiss"] .s-metric-card,
+.slide-frame[data-slide-theme="swiss"] .s-comp-col {
+  border-top: 3px solid var(--s-ink);
+}
+
+/* ── 4. FINANCE / CONSULTING (McKinsey) ── */
+.slide-frame[data-slide-theme="consulting"] {
+  --s-bg: #F7F9FB;
+  --s-surface: #FFFFFF;
+  --s-ink: #0D1F38;
+  --s-muted: #4C5D74;
+  --s-accent: #0F766E;
+  --s-accent-2: #1B3B6F;
+  --s-accent-soft: rgba(15, 118, 110, 0.085);
+  --s-on-accent: #FFFFFF;
+  --s-line: #DDE4EE;
+  --s-font-head: 'Lora', 'Cormorant Garamond', Georgia, serif;
+  --s-font-body: 'Inter', 'Manrope', sans-serif;
+  --s-font-mono: 'JetBrains Mono', monospace;
+  --s-radius: 10px;
+  --s-head-weight: 700;
+  --s-head-tracking: -0.02em;
+}
+.slide-frame[data-slide-theme="consulting"]::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 6px;
+  background: linear-gradient(90deg, #0D1F38 0%, #0F766E 100%);
+  z-index: 3;
+}
+
+/* ── 5. NARXOZ CRIMSON ── */
+.slide-frame[data-slide-theme="crimson"] {
+  --s-bg: #FAF9FA;
+  --s-surface: #FFFFFF;
+  --s-ink: #141216;
+  --s-muted: #5C5762;
+  --s-accent: #C8102E;
+  --s-accent-2: #1E293B;
+  --s-accent-soft: rgba(200, 16, 46, 0.08);
+  --s-on-accent: #FFFFFF;
+  --s-line: #E8E4E9;
+  --s-font-head: 'Manrope', 'Inter', sans-serif;
+  --s-font-body: 'Inter', 'Manrope', sans-serif;
+  --s-font-mono: 'JetBrains Mono', monospace;
+  --s-radius: 16px;
+  --s-head-weight: 800;
+  --s-head-tracking: -0.03em;
+}
+.slide-frame[data-slide-theme="crimson"]::before {
+  content: ''; position: absolute; top: 0; left: 0; bottom: 0; width: 7px;
+  background: #C8102E; z-index: 3;
+}
+
+/* ── 6. GRECO-ROMAN ANTIQUITY (Античность: Греция / Рим / Александр Македонский) ── */
+.slide-frame[data-slide-theme="antiquity"] {
+  --s-font-head: 'Cormorant Garamond', 'Lora', Georgia, serif;
+  --s-font-body: 'Manrope', 'Inter', sans-serif;
+  --s-font-num: 'Cormorant Garamond', 'Lora', serif;
+  --s-font-mono: 'JetBrains Mono', monospace;
+  --s-radius: 6px;
+  --s-head-weight: 700;
+  --s-head-tracking: -0.012em;
+  --s-pad-top: 66px;
+  --s-pad-x: 78px;
+  --s-pad-bot: 56px;
+}
+
+/* Подвариант 6А: Мрамор (светлый музей Лувра) */
+.slide-frame[data-slide-theme="antiquity"][data-slide-variant="marble"] {
+  --s-bg: #F2EBE0;
+  --s-surface: rgba(255, 252, 245, 0.72);
+  --s-ink: #1F1A15;
+  --s-muted: #615547;
+  --s-accent: #9C3E2A;
+  --s-accent-2: #9A7234;
+  --s-accent-soft: rgba(156, 62, 42, 0.09);
+  --s-on-accent: #FAF5EC;
+  --s-line: rgba(124, 96, 56, 0.24);
+  --s-ornament-color: rgba(138, 102, 52, 0.42);
+  background:
+    radial-gradient(ellipse 90% 80% at 85% 15%, rgba(212, 180, 126, 0.22), transparent 65%),
+    radial-gradient(ellipse 70% 70% at 10% 90%, rgba(156, 62, 42, 0.07), transparent 60%),
+    #F2EBE0;
+}
+
+/* Подвариант 6B: Обсидиан (тёмный античный камень и состаренное золото) */
+.slide-frame[data-slide-theme="antiquity"][data-slide-variant="obsidian"] {
+  --s-bg: #11100E;
+  --s-surface: rgba(255, 244, 224, 0.045);
+  --s-ink: #F4ECE0;
+  --s-muted: #AEA28F;
+  --s-accent: #D7B068;
+  --s-accent-2: #C2533D;
+  --s-accent-soft: rgba(215, 176, 104, 0.13);
+  --s-on-accent: #14110C;
+  --s-line: rgba(215, 176, 104, 0.22);
+  --s-ornament-color: rgba(215, 176, 104, 0.4);
+  background:
+    radial-gradient(ellipse 80% 70% at 82% 18%, rgba(215, 176, 104, 0.14), transparent 60%),
+    radial-gradient(ellipse 70% 70% at 15% 88%, rgba(194, 83, 61, 0.1), transparent 60%),
+    #11100E;
+}
+
+.slide-frame[data-slide-theme="antiquity"] .s-h2 { font-size: 52px; }
+.slide-frame[data-slide-theme="antiquity"] .s-h2.size-md { font-size: 44px; }
+.slide-frame[data-slide-theme="antiquity"] .s-cover-title { font-size: 76px; line-height: 0.99; }
+.slide-frame[data-slide-theme="antiquity"] .s-cover-title.size-md { font-size: 62px; }
+.slide-frame[data-slide-theme="antiquity"] .s-index { font-size: 16px; font-weight: 700; letter-spacing: 0.18em; }
+.slide-frame[data-slide-theme="antiquity"] .s-statement-text { font-style: italic; }
+
+.s-ornament-antiquity {
+  position: absolute; inset: 0; pointer-events: none; z-index: 1;
+  color: var(--s-ornament-color, rgba(138, 102, 52, 0.4));
+}
+.antq-frame {
+  position: absolute; inset: 22px;
+  border: 1px solid currentColor;
+}
+.antq-frame::after {
+  content: ''; position: absolute; inset: 5px;
+  border: 1px solid currentColor; opacity: 0.42;
+}
+.antq-meander-top {
+  position: absolute; top: 27px; left: 44px; right: 44px;
+  width: calc(100% - 88px); height: 14px;
+  opacity: 0.62;
+}
+.antq-corner {
+  position: absolute; width: 12px; height: 12px;
+  border: 2px solid var(--s-accent); opacity: 0.68;
+}
+.antq-tl { top: 18px; left: 18px; border-right: none; border-bottom: none; }
+.antq-tr { top: 18px; right: 18px; border-left: none; border-bottom: none; }
+.antq-bl { bottom: 18px; left: 18px; border-right: none; border-top: none; }
+.antq-br { bottom: 18px; right: 18px; border-left: none; border-top: none; }
+
+/* ── 7. TURKIC-KAZAKH / ISLAMIC HERITAGE (Великая Степь · Золотая Орда · Самарканд) ── */
+.slide-frame[data-slide-theme="heritage"] {
+  --s-font-head: 'Lora', 'Cormorant Garamond', Georgia, serif;
+  --s-font-body: 'Manrope', 'Inter', sans-serif;
+  --s-font-num: 'Lora', serif;
+  --s-font-mono: 'JetBrains Mono', monospace;
+  --s-radius: 12px;
+  --s-head-weight: 700;
+  --s-head-tracking: -0.015em;
+  --s-pad-top: 64px;
+  --s-pad-x: 78px;
+  --s-pad-bot: 60px;
+}
+
+/* Подвариант 7А: Самаркандский Лазурит */
+.slide-frame[data-slide-theme="heritage"][data-slide-variant="lapis"] {
+  --s-bg: #0A192D;
+  --s-surface: rgba(255, 250, 238, 0.055);
+  --s-ink: #F5EFE2;
+  --s-muted: #A5B8CE;
+  --s-accent: #DAB058;
+  --s-accent-2: #2BB2AA;
+  --s-accent-soft: rgba(218, 176, 88, 0.14);
+  --s-on-accent: #0A192D;
+  --s-line: rgba(218, 176, 88, 0.24);
+  --s-ornament-color: rgba(218, 176, 88, 0.44);
+  background:
+    radial-gradient(ellipse 75% 65% at 84% 16%, rgba(43, 178, 170, 0.18), transparent 60%),
+    radial-gradient(ellipse 65% 65% at 12% 85%, rgba(218, 176, 88, 0.12), transparent 60%),
+    #0A192D;
+}
+
+/* Подвариант 7B: Пергамент Золотой Орды */
+.slide-frame[data-slide-theme="heritage"][data-slide-variant="parchment"] {
+  --s-bg: #F4EDE0;
+  --s-surface: rgba(255, 252, 245, 0.76);
+  --s-ink: #1D1812;
+  --s-muted: #5C5242;
+  --s-accent: #145C55;
+  --s-accent-2: #A87624;
+  --s-accent-soft: rgba(20, 92, 85, 0.1);
+  --s-on-accent: #F8F3E8;
+  --s-line: rgba(168, 118, 36, 0.28);
+  --s-ornament-color: rgba(168, 118, 36, 0.45);
+  background:
+    radial-gradient(ellipse 80% 70% at 88% 12%, rgba(20, 92, 85, 0.09), transparent 60%),
+    radial-gradient(ellipse 75% 70% at 10% 90%, rgba(168, 118, 36, 0.14), transparent 60%),
+    #F4EDE0;
+}
+
+.s-ornament-heritage {
+  position: absolute; inset: 0; pointer-events: none; z-index: 1;
+  color: var(--s-ornament-color, rgba(218, 176, 88, 0.42));
+}
+.her-frame {
+  position: absolute; inset: 22px;
+  border: 1px solid currentColor;
+  border-radius: 10px;
+}
+.her-star {
+  position: absolute; width: 34px; height: 34px; opacity: 0.72;
+}
+.her-tl { top: 10px; left: 10px; }
+.her-tr { top: 10px; right: 10px; }
+.her-bl { bottom: 10px; left: 10px; }
+.her-br { bottom: 10px; right: 10px; }
+.her-band-bottom {
+  position: absolute; bottom: 26px; left: 64px; right: 64px;
+  width: calc(100% - 128px); height: 14px;
+  opacity: 0.5;
+}

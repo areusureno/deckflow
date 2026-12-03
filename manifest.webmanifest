@@ -1,0 +1,17 @@
+{
+  "name": "DeckFlow — AI Presentation Studio",
+  "short_name": "DeckFlow",
+  "description": "Студийный AI-конструктор презентаций уровня Behance и Keynote: 7 дизайн-миров, 3-шаговая режиссура, экспорт в PDF и PPTX.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#050507",
+  "theme_color": "#050507",
+  "icons": [
+    {
+      "src": "./assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
